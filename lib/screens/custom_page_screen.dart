@@ -17,7 +17,7 @@ import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:novopharma/widgets/video_player_dialog.dart';
+import 'package:novopharma/screens/video_screen.dart';
 
 class CustomPageScreen extends StatefulWidget {
   final String customPageId;
@@ -38,6 +38,7 @@ class _CustomPageScreenState extends State<CustomPageScreen> {
   YoutubePlayerController? _youtubeController;
   VideoPlayerController? _videoPlayerController;
   bool _isVideoInitialized = false;
+  bool _videoFailed = false;
 
   // Product search
   final TextEditingController _productSearchController = TextEditingController();
@@ -114,6 +115,10 @@ class _CustomPageScreenState extends State<CustomPageScreen> {
               _isVideoInitialized = true;
             });
           }
+        }).catchError((Object e) {
+          // Without this the page would show its loader forever.
+          debugPrint('Custom page video failed to load: $e');
+          if (mounted) setState(() => _videoFailed = true);
         });
         _videoPlayerController!.addListener(() {
           if (mounted) {
@@ -128,19 +133,18 @@ class _CustomPageScreenState extends State<CustomPageScreen> {
     }
   }
 
-  void _openVideoDialog() {
-    if (_page?.videoUrl == null) return;
+  void _openVideoDialog() async {
     _videoPlayerController?.pause();
-    Navigator.push(
+    final opened = await openVideo(
       context,
-      MaterialPageRoute(
-        builder: (context) => VideoPlayerDialog(
-          videoUrl: _page!.videoUrl!,
-          videoTitle: _page?.title ?? "Vidéo",
-          onClose: () => Navigator.pop(context),
-        ),
-      ),
+      url: _page?.videoUrl,
+      title: _page?.title ?? "Vidéo",
     );
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("URL de la vidéo non disponible")),
+      );
+    }
   }
 
   Future<void> _downloadPdf(String url) async {
@@ -764,25 +768,9 @@ class _CustomPageScreenState extends State<CustomPageScreen> {
         // brings its own.
         if (!page.isVideoFile)
           youtubePlayerWidget ??
-              PlayerFrame(
-                child: SizedBox(
-                  height: 210,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Text(
-                        "Impossible de charger la vidéo YouTube",
-                        textAlign: TextAlign.center,
-                        style: AppText.body(
-                          size: 14.5,
-                          weight: FontWeight.w500,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              )
+              _buildOpenVideoFrame()
+        else if (_videoFailed)
+          _buildOpenVideoFrame()
         else
           PlayerFrame(
             child: _isVideoInitialized && _videoPlayerController != null
@@ -798,6 +786,25 @@ class _CustomPageScreenState extends State<CustomPageScreen> {
                   ),
           ),
       ],
+    );
+  }
+
+  /// For links the in-page players cannot show (Vimeo, other sites, a file
+  /// that failed to load): opens the full-screen in-app player.
+  Widget _buildOpenVideoFrame() {
+    return PlayerFrame(
+      child: SizedBox(
+        height: 210,
+        child: Center(
+          child: PrimaryButton.mint(
+            label: "Regarder la vidéo",
+            icon: Icons.play_arrow_rounded,
+            expand: false,
+            height: 50,
+            onPressed: _openVideoDialog,
+          ),
+        ),
+      ),
     );
   }
 

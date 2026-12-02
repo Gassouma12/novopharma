@@ -13,6 +13,7 @@ import 'package:novopharma/controllers/goal_provider.dart';
 import 'package:novopharma/controllers/quiz_provider.dart';
 import 'package:novopharma/controllers/rewards_controller.dart';
 import 'package:novopharma/controllers/redeemed_rewards_provider.dart';
+import 'package:novopharma/controllers/pending_points_provider.dart';
 import 'package:novopharma/controllers/pluxee_redemption_provider.dart';
 import 'package:novopharma/controllers/leaderboard_provider.dart';
 import 'package:novopharma/controllers/sales_history_provider.dart';
@@ -108,6 +109,10 @@ void main() async {
           create: (context) => PluxeeRedemptionProvider(
             Provider.of<AuthProvider>(context, listen: false),
           ),
+          update: (context, auth, previous) => previous!..update(auth),
+        ),
+        ChangeNotifierProxyProvider<AuthProvider, PendingPointsProvider>(
+          create: (_) => PendingPointsProvider(),
           update: (context, auth, previous) => previous!..update(auth),
         ),
         ChangeNotifierProxyProvider<AuthProvider, BasketProvider>(

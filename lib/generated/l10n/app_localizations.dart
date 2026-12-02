@@ -1903,6 +1903,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Error: {error}'**
   String errorOccurred(String error);
+
+  /// No description provided for @pluxeePointsAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available Pluxee points'**
+  String get pluxeePointsAvailable;
+
+  /// No description provided for @pointsAwaitingValidation.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting validation'**
+  String get pointsAwaitingValidation;
+
+  /// No description provided for @dinarEquivalent.
+  ///
+  /// In en, this message translates to:
+  /// **'worth {amount} TND'**
+  String dinarEquivalent(String amount);
+
+  /// No description provided for @pluxeePointsReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'{points} pts held by a Pluxee request in progress'**
+  String pluxeePointsReserved(String points);
+
+  /// No description provided for @quizPointsCalculating.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating your points…'**
+  String get quizPointsCalculating;
+
+  /// No description provided for @quizPointsToBeConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Points awaiting confirmation'**
+  String get quizPointsToBeConfirmed;
+
+  /// No description provided for @quizCapReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz points limit reached: quizzes can only make up a limited share of your total points. You received {granted} of the {requested} points.'**
+  String quizCapReached(int granted, int requested);
 }
 
 class _AppLocalizationsDelegate

@@ -194,6 +194,7 @@ class _VideoPlayerDialogState extends State<VideoPlayerDialog> {
             expand: false,
             height: 50,
             onPressed: () {
+              _controller.dispose();
               setState(() {
                 _hasError = false;
                 _isInitialized = false;

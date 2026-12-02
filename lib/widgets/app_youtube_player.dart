@@ -4,6 +4,7 @@ import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 import '../design/glass.dart';
 import '../design/tokens.dart';
+import '../utils/video_source.dart';
 
 /// The ink glass frame every in-page video sits in: a smoked pane with the
 /// video set into it like a screen in its bezel, so a player reads as one
@@ -51,12 +52,16 @@ class AppYoutubePlayer extends StatelessWidget {
 
   /// Builds a controller for a YouTube URL (or bare video id), or returns null
   /// if the URL is not a recognised YouTube link.
-  static YoutubePlayerController? controllerFor(String url) {
-    final videoId = YoutubePlayerController.convertUrlToId(url);
-    if (videoId == null) return null;
+  static YoutubePlayerController? controllerFor(
+    String url, {
+    bool autoPlay = false,
+  }) {
+    final source = VideoSource.parse(url);
+    final videoId = source?.videoId;
+    if (source?.kind != VideoSourceKind.youtube || videoId == null) return null;
     return YoutubePlayerController.fromVideoId(
       videoId: videoId,
-      autoPlay: false,
+      autoPlay: autoPlay,
       params: const YoutubePlayerParams(
         mute: false,
         showFullscreenButton: true,

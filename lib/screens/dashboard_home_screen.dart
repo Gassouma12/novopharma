@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:novopharma/controllers/auth_provider.dart';
@@ -5,6 +7,7 @@ import 'package:novopharma/controllers/badge_provider.dart';
 import 'package:novopharma/controllers/goal_provider.dart';
 import 'package:novopharma/controllers/leaderboard_provider.dart';
 import 'package:novopharma/controllers/notification_provider.dart';
+import 'package:novopharma/controllers/pending_points_provider.dart';
 import 'package:novopharma/controllers/pluxee_redemption_provider.dart';
 import 'package:novopharma/controllers/redeemed_rewards_provider.dart';
 import 'package:novopharma/models/goal.dart';
@@ -504,8 +507,9 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
   }
 
   // ---------------------------------------------------------------------
-  // Balance — the glass card on ink. The big number is what you can spend;
-  // the two figures below say what you have earned and what is pending.
+  // Balance — the glass card on ink. The big number is what can be converted
+  // right now, with its worth in dinars; the two figures below say what is
+  // still waiting for validation and what has been earned overall.
   // ---------------------------------------------------------------------
 
   Widget _buildBalanceCard(
@@ -515,6 +519,9 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
   ) {
     final muted = Colors.white.withValues(alpha: 0.72);
     final rule = Colors.white.withValues(alpha: 0.14);
+    // Validated points minus those already converted, and minus those held by
+    // a request in progress: the app refuses to convert the latter twice.
+    final available = max(0.0, user.availablePoints);
 
     return Sheen(
       borderRadius: BorderRadius.circular(AppRadii.lg),
@@ -531,7 +538,9 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              l10n.currentPointsBalance.replaceAll('\n', ' '),
+              isDermo
+                  ? l10n.currentPointsBalance.replaceAll('\n', ' ')
+                  : l10n.pluxeePointsAvailable,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppText.label(size: 13, color: muted, letterSpacing: 0),
@@ -545,7 +554,7 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   CountUp(
-                    value: user.points,
+                    value: available,
                     style: AppText.display(size: 46, color: Colors.white),
                   ),
                   const SizedBox(width: 6),
@@ -556,27 +565,63 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
                 ],
               ),
             ),
+            if (!isDermo) ...[
+              Consumer<PluxeeRedemptionProvider>(
+                builder: (context, pluxee, _) => pluxee.hasConversionRate
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.dinarEquivalent(
+                            pluxee
+                                .calculatePluxeeCredits(available)
+                                .toStringAsFixed(2),
+                          ),
+                          style: AppText.label(
+                            size: 16,
+                            weight: FontWeight.w700,
+                            color: AppColors.mintBright,
+                            letterSpacing: 0,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              if (user.pendingPluxeePoints > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    l10n.pluxeePointsReserved(
+                      formatPoints(user.pendingPluxeePoints),
+                    ),
+                    style: AppText.label(
+                      size: 12,
+                      color: muted,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                ),
+            ],
             const SizedBox(height: 18),
             Container(height: 1, color: rule),
             const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
-                  child: _balanceStat(
-                    label: 'Total cumulé',
-                    value: user.totalPointsValidated,
+                  child: Consumer<PendingPointsProvider>(
+                    builder: (context, pending, _) => _balanceStat(
+                      label: l10n.pointsAwaitingValidation,
+                      value: pending.pendingPoints,
+                      highlight: (pending.pendingPoints ?? 0) > 0,
+                    ),
                   ),
                 ),
                 Container(width: 1, height: 36, color: rule),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(left: 18),
-                    child: Consumer<PluxeeRedemptionProvider>(
-                      builder: (context, pluxee, _) => _balanceStat(
-                        label: 'En attente',
-                        value: pluxee.totalPendingPoints,
-                        highlight: pluxee.totalPendingPoints > 0,
-                      ),
+                    child: _balanceStat(
+                      label: 'Total cumulé',
+                      value: user.totalPointsValidated,
                     ),
                   ),
                 ),
@@ -598,7 +643,7 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
 
   Widget _balanceStat({
     required String label,
-    required num value,
+    required num? value,
     bool highlight = false,
   }) {
     final muted = Colors.white.withValues(alpha: 0.72);
@@ -621,7 +666,7 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                _formatPoints(value),
+                value == null ? '–' : _formatPoints(value),
                 style: AppText.display(
                   size: 20,
                   color: highlight ? AppColors.amber : Colors.white,

@@ -988,4 +988,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String errorOccurred(String error) {
     return 'Error: $error';
   }
+
+  @override
+  String get pluxeePointsAvailable => 'Available Pluxee points';
+
+  @override
+  String get pointsAwaitingValidation => 'Awaiting validation';
+
+  @override
+  String dinarEquivalent(String amount) {
+    return 'worth $amount TND';
+  }
+
+  @override
+  String pluxeePointsReserved(String points) {
+    return '$points pts held by a Pluxee request in progress';
+  }
+
+  @override
+  String get quizPointsCalculating => 'Calculating your points…';
+
+  @override
+  String get quizPointsToBeConfirmed => 'Points awaiting confirmation';
+
+  @override
+  String quizCapReached(int granted, int requested) {
+    return 'Quiz points limit reached: quizzes can only make up a limited share of your total points. You received $granted of the $requested points.';
+  }
 }

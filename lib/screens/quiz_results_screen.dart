@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:novopharma/design/design.dart';
 import 'package:novopharma/generated/l10n/app_localizations.dart';
 import 'package:novopharma/models/quiz.dart';
+import 'package:novopharma/models/quiz_granted_points.dart';
 
 class QuizResultsScreen extends StatefulWidget {
   final Quiz quiz;
@@ -12,6 +13,10 @@ class QuizResultsScreen extends StatefulWidget {
   final int correctAnswers;
   final int pointsEarned;
 
+  /// The points as the server settles them, or null when there is nothing to
+  /// settle and [pointsEarned] stands.
+  final Stream<QuizGrantedPoints>? grantedPoints;
+
   const QuizResultsScreen({
     super.key,
     required this.quiz,
@@ -19,6 +24,7 @@ class QuizResultsScreen extends StatefulWidget {
     required this.totalQuestions,
     required this.correctAnswers,
     required this.pointsEarned,
+    this.grantedPoints,
   });
 
   @override
@@ -26,9 +32,18 @@ class QuizResultsScreen extends StatefulWidget {
 }
 
 class _QuizResultsScreenState extends State<QuizResultsScreen> {
+  /// How long to hold the points back for the server to settle them.
+  static const Duration _settleTimeout = Duration(seconds: 10);
+
+  StreamSubscription<QuizGrantedPoints>? _grantedSubscription;
+  Timer? _settleTimer;
+  QuizGrantedPoints _granted = const QuizGrantedPoints();
+  bool _isSettling = false;
+
   @override
   void initState() {
     super.initState();
+    _watchGrantedPoints();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final bool hasWon =
           widget.correctAnswers >= widget.quiz.effectiveMinCorrectAnswers;
@@ -50,6 +65,59 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
         );
       }
     });
+  }
+
+  /// Holds the points back until the server has settled them. After the
+  /// timeout what is known is shown, and still updated if the server answers
+  /// while the screen is open.
+  void _watchGrantedPoints() {
+    final stream = widget.grantedPoints;
+    if (stream == null) return;
+
+    _isSettling = true;
+    _settleTimer = Timer(_settleTimeout, _stopSettling);
+    _grantedSubscription = stream.listen(
+      (granted) {
+        if (!mounted) return;
+        // Losing the connection doesn't unsettle known points.
+        if (granted.points == null && _granted.points != null) return;
+        setState(() {
+          _granted = granted;
+          if (granted.isFinal) _isSettling = false;
+        });
+        if (granted.isFinal) _settleTimer?.cancel();
+      },
+      onError: (error) {
+        debugPrint('[QuizResultsScreen] Granted points error: $error');
+        _stopSettling();
+      },
+    );
+  }
+
+  void _stopSettling() {
+    _settleTimer?.cancel();
+    if (mounted) setState(() => _isSettling = false);
+  }
+
+  @override
+  void dispose() {
+    _settleTimer?.cancel();
+    _grantedSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// The points to announce; null while they are not known.
+  int? get _knownPoints {
+    if (widget.grantedPoints == null) return widget.pointsEarned;
+    return _isSettling ? null : _granted.points;
+  }
+
+  String _pointsLabel(AppLocalizations l10n) {
+    if (_isSettling) return l10n.quizPointsCalculating;
+    final points = _knownPoints;
+    return points != null
+        ? l10n.youEarnedPoints(points)
+        : l10n.quizPointsToBeConfirmed;
   }
 
   @override
@@ -209,11 +277,23 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                 ),
                 const SizedBox(height: 18),
                 _PointsPill(
-                  label: AppLocalizations.of(
-                    context,
-                  )!.youEarnedPoints(widget.pointsEarned),
-                  earned: widget.pointsEarned > 0,
+                  label: _pointsLabel(AppLocalizations.of(context)!),
+                  earned: (_knownPoints ?? 0) > 0,
                 ),
+                if (_granted.isCapped) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    AppLocalizations.of(context)!.quizCapReached(
+                      _granted.points!,
+                      _granted.pointsBeforeCap!,
+                    ),
+                    style: AppText.body(
+                      size: 14.5,
+                      color: Colors.white.withValues(alpha: 0.84),
+                      height: 1.4,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

@@ -8,7 +8,7 @@ import 'package:youtube_player_flutter/youtube_player_flutter.dart'
 import '../widgets/app_youtube_player.dart';
 import '../models/blog_post.dart';
 import '../design/design.dart';
-import '../widgets/video_player_dialog.dart';
+import 'video_screen.dart';
 
 class ActualiteDetailsScreen extends StatefulWidget {
   final BlogPost actualite;
@@ -504,16 +504,10 @@ class _ActualiteDetailsScreenState extends State<ActualiteDetailsScreen> {
 
     try {
       if (isVideo) {
-        // Play video in custom player
-        await showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => VideoPlayerDialog(
-            videoUrl: url,
-            videoTitle: fileName,
-            onClose: () => Navigator.of(dialogContext).pop(),
-          ),
-        );
+        final opened = await openVideo(context, url: url, title: fileName);
+        if (!opened && mounted) {
+          _showSnackBar('URL de la vidéo non disponible');
+        }
       } else if (isImage) {
         // Show image in full-screen viewer
         await _showImageViewer(url, fileName);
@@ -767,42 +761,13 @@ class _ActualiteDetailsScreenState extends State<ActualiteDetailsScreen> {
   }
 
   void _openVideo() async {
-    final videoUrl =
-        widget.actualite.videoUrl ?? widget.actualite.youtubeVideoUrl;
-    if (videoUrl == null || videoUrl.isEmpty) {
+    final opened = await openVideo(
+      context,
+      url: widget.actualite.videoUrl ?? widget.actualite.youtubeVideoUrl,
+      title: widget.actualite.title,
+    );
+    if (!opened && mounted) {
       _showSnackBar('URL de la vidéo non disponible');
-      return;
-    }
-
-    final isDirectVideo = videoUrl.toLowerCase().endsWith('.mp4') ||
-        videoUrl.toLowerCase().endsWith('.mov') ||
-        videoUrl.toLowerCase().endsWith('.mkv') ||
-        videoUrl.toLowerCase().endsWith('.webm');
-
-    if (isDirectVideo) {
-      await showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => VideoPlayerDialog(
-          videoUrl: videoUrl,
-          videoTitle: widget.actualite.title,
-          onClose: () => Navigator.of(dialogContext).pop(),
-        ),
-      );
-    } else {
-      try {
-        final Uri url = Uri.parse(videoUrl);
-        final launched = await launchUrl(
-          url,
-          mode: LaunchMode.externalApplication,
-        );
-
-        if (!launched) {
-          await launchUrl(url, mode: LaunchMode.inAppBrowserView);
-        }
-      } catch (e) {
-        _showSnackBar('Erreur lors de l\'ouverture de la vidéo');
-      }
     }
   }
 }

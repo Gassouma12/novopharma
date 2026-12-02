@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
-import '../widgets/video_player_dialog.dart';
+import 'video_screen.dart';
 import 'package:novopharma/models/blog_post.dart';
 import 'package:novopharma/controllers/quiz_provider.dart';
 import 'package:novopharma/controllers/auth_provider.dart';
@@ -695,60 +695,20 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
       return;
     }
 
-    // Check if youtubeVideoUrl is available first
-    if (widget.formation.youtubeVideoUrl != null &&
-        widget.formation.youtubeVideoUrl!.isNotEmpty) {
-      try {
-        final Uri url = Uri.parse(widget.formation.youtubeVideoUrl!);
-        final launched = await launchUrl(
-          url,
-          mode: LaunchMode.externalApplication,
-        );
-
-        if (!launched) {
-          // Try with inAppBrowserView as fallback
-          await launchUrl(url, mode: LaunchMode.inAppBrowserView);
-        }
-        _completeStep(0); // Mark video step as completed
-        return;
-      } catch (e) {
-        print('Error launching video: $e');
-        _showSnackBar('Erreur lors de l\'ouverture de la vidéo');
-        return;
-      }
-    }
-
-    // Check if there are video files in media array
     final videoFiles = widget.formation.videoFiles;
+    final youtubeUrl = widget.formation.youtubeVideoUrl;
 
-    // If there's only one video file and it's a YouTube link, launch it directly
+    // A YouTube link, or a single video, plays straight away
+    if (youtubeUrl != null && youtubeUrl.isNotEmpty) {
+      await _watch(youtubeUrl, widget.formation.title);
+      return;
+    }
     if (videoFiles.length == 1) {
-      final videoFile = videoFiles.first;
-      if (videoFile.url.contains('youtube.com') ||
-          videoFile.url.contains('youtu.be') ||
-          videoFile.url.contains('vimeo.com')) {
-        try {
-          final Uri url = Uri.parse(videoFile.url);
-          final launched = await launchUrl(
-            url,
-            mode: LaunchMode.externalApplication,
-          );
-
-          if (!launched) {
-            await launchUrl(url, mode: LaunchMode.inAppBrowserView);
-          }
-          _completeStep(0); // Mark video step as completed
-          return;
-        } catch (e) {
-          print('Error launching video: $e');
-          _showSnackBar('Erreur lors de l\'ouverture de la vidéo');
-          return;
-        }
-      }
+      await _watch(videoFiles.first.url, videoFiles.first.name);
+      return;
     }
 
-    // If multiple videos or non-YouTube videos, show the modal
-
+    // With several videos, let the user choose
     showDialog(
       context: context,
       barrierColor: AppColors.ink.withValues(alpha: 0.55),
@@ -885,48 +845,18 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
 
   void _playVideo(MediaFile videoFile) async {
     Navigator.pop(context);
-
-    try {
-      // Check if it's a YouTube or Vimeo URL (open externally)
-      if (videoFile.url.contains('youtube.com') ||
-          videoFile.url.contains('youtu.be') ||
-          videoFile.url.contains('vimeo.com')) {
-        final Uri videoUri = Uri.parse(videoFile.url);
-        final launched = await launchUrl(
-          videoUri,
-          mode: LaunchMode.externalApplication,
-        );
-
-        if (!launched) {
-          // Try with inAppBrowserView as fallback
-          await launchUrl(videoUri, mode: LaunchMode.inAppBrowserView);
-        }
-        return;
-      }
-
-      // For direct video files, use in-app video player
-      _showVideoPlayer(videoFile);
-    } catch (e) {
-      _showSnackBar('Erreur lors de la lecture de la vidéo');
-    }
+    await _watch(videoFile.url, videoFile.name);
   }
 
-  void _showVideoPlayer(MediaFile videoFile) {
-    showDialog(
-      context: context,
-      barrierColor: AppColors.ink.withValues(alpha: 0.9),
-      builder: (context) => Dialog.fullscreen(
-        backgroundColor: AppColors.ink,
-        child: VideoPlayerDialog(
-          videoUrl: videoFile.url,
-          videoTitle: videoFile.name,
-          onClose: () {
-            Navigator.pop(context);
-            _completeStep(0); // Mark video step as completed
-          },
-        ),
-      ),
-    );
+  /// Plays a video in the app, then marks the video step as completed.
+  Future<void> _watch(String url, String title) async {
+    final opened = await openVideo(context, url: url, title: title);
+    if (!mounted) return;
+    if (opened) {
+      _completeStep(0);
+    } else {
+      _showSnackBar('Erreur lors de l\'ouverture de la vidéo');
+    }
   }
 
   void _showContent() {

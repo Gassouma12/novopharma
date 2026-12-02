@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:novopharma/widgets/bottom_navigation_bar.dart';
 import 'package:novopharma/controllers/formation_provider.dart';
 import 'package:novopharma/models/blog_post.dart';
 import 'package:novopharma/screens/formation_details_screen.dart';
 import 'package:novopharma/design/design.dart';
+import 'video_screen.dart';
 
 class FormationsScreen extends StatefulWidget {
   const FormationsScreen({super.key});
@@ -677,27 +677,13 @@ class _FormationsScreenState extends State<FormationsScreen>
       return;
     }
 
-    final videoUrl = formation.videoUrl;
-    if (videoUrl == null || videoUrl.isEmpty) {
+    final opened = await openVideo(
+      context,
+      url: formation.videoUrl,
+      title: formation.title,
+    );
+    if (!opened && mounted) {
       _showSnackBar('URL de la vidéo non disponible');
-      return;
-    }
-
-    try {
-      final Uri url = Uri.parse(videoUrl);
-      final launched = await launchUrl(
-        url,
-        mode: LaunchMode.externalApplication,
-      );
-
-      if (!launched) {
-        // Try with inAppBrowserView as fallback
-        await launchUrl(url, mode: LaunchMode.inAppBrowserView);
-      }
-    } catch (e) {
-      print('Error launching video: $e');
-      print('Video URL: $videoUrl');
-      _showSnackBar('Erreur lors de l\'ouverture de la vidéo');
     }
   }
 

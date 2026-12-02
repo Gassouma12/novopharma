@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:novopharma/controllers/quiz_provider.dart';
 import 'package:novopharma/design/design.dart';
 import 'package:novopharma/models/quiz.dart';
+import 'package:novopharma/models/quiz_granted_points.dart';
 import 'package:novopharma/screens/quiz_results_screen.dart';
 import 'package:novopharma/services/quiz_service.dart';
 import 'package:provider/provider.dart';
@@ -90,14 +91,20 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         (correctAnswers >= widget.quiz.effectiveMinCorrectAnswers)
         ? widget.quiz.points
         : 0;
+    final quizService = QuizService();
+    Stream<QuizGrantedPoints>? grantedPoints;
     try {
-      await QuizService().submitQuiz(
+      final attemptRef = await quizService.submitQuiz(
         userId,
         widget.quiz.id,
         correctAnswers,
         pointsEarned,
         selectedAnswers: _selectedAnswers,
       );
+      // The server doesn't process attempts without points.
+      if (pointsEarned > 0) {
+        grantedPoints = quizService.watchGrantedPoints(attemptRef);
+      }
     } catch (e) {
       // Previously an error here left the user on an endless spinner
       // (activeQuizState was already cleared). Tell them and leave the quiz.
@@ -127,6 +134,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             totalQuestions: widget.quiz.questions.length,
             correctAnswers: correctAnswers,
             pointsEarned: pointsEarned,
+            grantedPoints: grantedPoints,
           ),
         ),
       );

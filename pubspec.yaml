@@ -73,6 +73,10 @@ dependencies:
   # youtube_player_flutter 10 renders its controls with material_ui; used by
   # lib/widgets/app_youtube_player.dart to give it a matching Theme/Material.
   material_ui: ^1.11.1
+  # Plays Vimeo and other web-hosted videos in the app (lib/screens/video_screen.dart).
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+  webview_flutter_wkwebview: ^3.27.2
   flutter_pdfview: ^1.4.0
   flutter_html: ^3.0.0-beta.2
   # Pinned: flutter_html 3.0.0 imports html's private query_selector `matches`,

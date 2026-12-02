@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../controllers/actualite_provider.dart';
 import '../models/blog_post.dart';
 import '../design/design.dart';
 import 'actualite_details_screen.dart';
 import 'custom_page_screen.dart';
 import '../widgets/bottom_navigation_bar.dart';
+import 'video_screen.dart';
 
 class ActualitesScreen extends StatefulWidget {
   const ActualitesScreen({super.key});
@@ -538,27 +538,13 @@ class _ActualitesScreenState extends State<ActualitesScreen>
       return;
     }
 
-    final videoUrl = actualite.videoUrl;
-    if (videoUrl == null || videoUrl.isEmpty) {
+    final opened = await openVideo(
+      context,
+      url: actualite.videoUrl,
+      title: actualite.title,
+    );
+    if (!opened && mounted) {
       _showSnackBar('URL de la vidéo non disponible');
-      return;
-    }
-
-    try {
-      final Uri url = Uri.parse(videoUrl);
-      final launched = await launchUrl(
-        url,
-        mode: LaunchMode.externalApplication,
-      );
-
-      if (!launched) {
-        // Try with inAppBrowserView as fallback
-        await launchUrl(url, mode: LaunchMode.inAppBrowserView);
-      }
-    } catch (e) {
-      print('Error launching video: $e');
-      print('Video URL: $videoUrl');
-      _showSnackBar('Erreur lors de l\'ouverture de la vidéo');
     }
   }
 
