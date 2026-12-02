@@ -18,17 +18,50 @@ class ProductService {
     }
   }
 
+  /// Looks a product up by its scanned barcode.
+  ///
+  /// The scanned value often isn't byte-identical to the stored SKU:
+  /// - SKUs imported from Excel lose their leading zeros (numeric cells).
+  /// - iOS reports UPC-A (12 digits) as EAN-13 with a leading '0', Android
+  ///   reports it as 12 digits.
+  /// - Some older products may have the SKU stored as a number.
+  /// So we query every equivalent spelling of the barcode at once.
   Future<Product?> getProductBySku(String sku) async {
+    final candidates = Product.skuLookupCandidates(sku);
+    if (candidates.isEmpty) return null;
     try {
       final querySnapshot = await _firestore
           .collection(_collection)
-          .where('sku', isEqualTo: sku)
-          .limit(1)
+          .where('sku', whereIn: candidates)
+          .limit(10)
           .get();
-      if (querySnapshot.docs.isNotEmpty) {
-        return Product.fromFirestore(querySnapshot.docs.first);
+      var docs = querySnapshot.docs;
+
+      // Fallback: stored SKU has stray spaces / invisible characters (saved
+      // untrimmed from the back-office form), so no exact query can hit it.
+      // Compare normalized SKUs client-side. Only runs on a miss.
+      if (docs.isEmpty) {
+        final target = Product.normalizeSku(sku);
+        final all = await _firestore.collection(_collection).get();
+        docs = all.docs.where((d) {
+          final stored = (d.data())['sku'];
+          return stored != null &&
+              stored.toString().trim().isNotEmpty &&
+              Product.normalizeSku(stored.toString()) == target;
+        }).toList();
+        if (docs.isEmpty) return null;
       }
-      return null;
+
+      // Prefer an exact match, then an enabled product, then anything.
+      final trimmed = sku.trim();
+      final products = docs.map((doc) => Product.fromFirestore(doc)).toList();
+      return products.firstWhere(
+        (p) => p.sku == trimmed,
+        orElse: () => products.firstWhere(
+          (p) => p.isEnabled,
+          orElse: () => products.first,
+        ),
+      );
     } catch (e) {
       print('Error fetching product by sku: $e');
       return null;
