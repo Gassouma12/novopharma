@@ -7,6 +7,7 @@ import 'package:novopharma/controllers/leaderboard_provider.dart';
 import 'package:novopharma/controllers/notification_provider.dart';
 import 'package:novopharma/controllers/pluxee_redemption_provider.dart';
 import 'package:novopharma/controllers/redeemed_rewards_provider.dart';
+import 'package:novopharma/models/goal.dart';
 import 'package:novopharma/models/user_model.dart';
 import 'package:novopharma/screens/badges_screen.dart';
 import 'package:novopharma/screens/goals_screen.dart';
@@ -390,10 +391,9 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
   }
 
   // ---------------------------------------------------------------------
-  // Layout
+  // Layout — read top to bottom: who you are and what you can spend (ink),
+  // what to do today, then where to go next.
   // ---------------------------------------------------------------------
-
-  static const double _capsuleHeight = 132;
 
   Widget _buildHome(
     BuildContext context,
@@ -416,17 +416,17 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
         );
 
     return SingleChildScrollView(
-      padding: EdgeInsets.only(bottom: media.padding.bottom + 20),
+      padding: EdgeInsets.only(bottom: media.padding.bottom + 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Ink hero: who you are, what you have, what you can do with it.
+          // Ink hero: who you are and what you can spend right now.
           InkHero(
             padding: const EdgeInsets.fromLTRB(
               AppSpace.page,
               10,
               AppSpace.page,
-              26,
+              28,
             ),
             child: centered(
               Column(
@@ -447,49 +447,56 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
                   Entrance(
                     delay: const Duration(milliseconds: 120),
-                    scaleFrom: 0.94,
-                    child: _buildPointsCapsule(user, l10n),
+                    scaleFrom: 0.96,
+                    child: _buildBalanceCard(user, l10n, isDermo),
                   ),
-                  Consumer<PluxeeRedemptionProvider>(
-                    builder: (context, pluxee, _) {
-                      final pending = pluxee.totalPendingPoints;
-                      if (pending <= 0) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 14),
-                        child: Entrance(
-                          delay: const Duration(milliseconds: 200),
-                          child: _buildPendingRow(pending),
-                        ),
-                      );
-                    },
-                  ),
-                  if (!isDermo) ...[
-                    const SizedBox(height: 16),
-                    Entrance(
-                      delay: const Duration(milliseconds: 240),
-                      child: PrimaryButton.coral(
-                        label: l10n.redeemYourPoints,
-                        icon: Icons.card_giftcard_rounded,
-                        onPressed: () =>
-                            Navigator.pushNamed(context, '/rewards'),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
           ),
+          // Body on the canvas: today first, then exploration.
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpace.page,
-              22,
+              26,
               AppSpace.page,
               0,
             ),
-            child: centered(_buildShortcuts(context, l10n, user, goal, badge)),
+            child: centered(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Entrance(
+                    delay: const Duration(milliseconds: 240),
+                    child: const SectionHeader(title: "Aujourd'hui"),
+                  ),
+                  const SizedBox(height: 12),
+                  Entrance.staggered(
+                    index: 0,
+                    base: const Duration(milliseconds: 280),
+                    child: _buildFeaturedAction(context, l10n, isDermo),
+                  ),
+                  if (goal.goals.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Entrance.staggered(
+                      index: 1,
+                      base: const Duration(milliseconds: 280),
+                      child: _buildObjectiveCard(context, l10n, goal.goals),
+                    ),
+                  ],
+                  const SizedBox(height: 28),
+                  Entrance(
+                    delay: const Duration(milliseconds: 320),
+                    child: const SectionHeader(title: 'Explorer'),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildExploreGrid(context, l10n, user, goal, badge),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -497,175 +504,313 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
   }
 
   // ---------------------------------------------------------------------
-  // The points capsule — a glass gélule floating on the aurora. The indigo
-  // half holds what you can spend, the clear half what you have earned.
+  // Balance — the glass card on ink. The big number is what you can spend;
+  // the two figures below say what you have earned and what is pending.
   // ---------------------------------------------------------------------
 
-  Widget _buildPointsCapsule(UserModel user, AppLocalizations l10n) {
-    final num usable = user.points;
-    final num cumulative = user.totalPointsValidated;
-    const radius = BorderRadius.all(Radius.circular(_capsuleHeight / 2));
-    final muted = Colors.white.withValues(alpha: 0.78);
+  Widget _buildBalanceCard(
+    UserModel user,
+    AppLocalizations l10n,
+    bool isDermo,
+  ) {
+    final muted = Colors.white.withValues(alpha: 0.72);
+    final rule = Colors.white.withValues(alpha: 0.14);
 
     return Sheen(
-      borderRadius: radius,
+      borderRadius: BorderRadius.circular(AppRadii.lg),
       delay: const Duration(milliseconds: 900),
       period: const Duration(seconds: 7),
-      intensity: 0.2,
-      child: Glass(
+      intensity: 0.18,
+      child: SoftCard(
         style: GlassStyle.dark,
         blur: Glass.frost,
-        height: _capsuleHeight,
-        borderRadius: radius,
-        child: Stack(
+        shadow: false,
+        radius: AppRadii.lg,
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // The tinted half.
-            Positioned.fill(
-              child: FractionallySizedBox(
-                widthFactor: 0.5,
-                alignment: Alignment.centerLeft,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        AppColors.indigoBright.withValues(alpha: 0.85),
-                        AppColors.indigo.withValues(alpha: 0.62),
-                      ],
-                    ),
+            Text(
+              l10n.currentPointsBalance.replaceAll('\n', ' '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.label(size: 13, color: muted, letterSpacing: 0),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  CountUp(
+                    value: user.points,
+                    style: AppText.display(size: 46, color: Colors.white),
                   ),
-                ),
-              ),
-            ),
-            // The seam where the two halves of the capsule meet.
-            Align(
-              child: Container(
-                width: 1.2,
-                color: Colors.white.withValues(alpha: 0.28),
-              ),
-            ),
-            // Gloss along the top, the way a capsule catches light.
-            Positioned(
-              top: 7,
-              left: 52,
-              right: 52,
-              height: 12,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.white.withValues(alpha: 0.16),
-                        Colors.white.withValues(alpha: 0),
-                      ],
-                    ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'pts',
+                    style: AppText.label(size: 16, color: muted),
                   ),
-                ),
+                ],
               ),
             ),
+            const SizedBox(height: 18),
+            Container(height: 1, color: rule),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
-                  child: _capsuleHalf(
-                    label: l10n.currentPointsBalance.replaceAll('\n', ' '),
-                    value: usable,
-                    foreground: Colors.white,
-                    muted: muted,
-                    padding: const EdgeInsets.only(left: 30, right: 12),
+                  child: _balanceStat(
+                    label: 'Total cumulé',
+                    value: user.totalPointsValidated,
                   ),
                 ),
+                Container(width: 1, height: 36, color: rule),
                 Expanded(
-                  child: _capsuleHalf(
-                    label: 'Total points cumulés',
-                    value: cumulative,
-                    foreground: Colors.white,
-                    muted: muted,
-                    padding: const EdgeInsets.only(left: 20, right: 24),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 18),
+                    child: Consumer<PluxeeRedemptionProvider>(
+                      builder: (context, pluxee, _) => _balanceStat(
+                        label: 'En attente',
+                        value: pluxee.totalPendingPoints,
+                        highlight: pluxee.totalPendingPoints > 0,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
+            if (!isDermo) ...[
+              const SizedBox(height: 20),
+              PrimaryButton.coral(
+                label: l10n.redeemYourPoints,
+                icon: Icons.card_giftcard_rounded,
+                onPressed: () => Navigator.pushNamed(context, '/rewards'),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  Widget _capsuleHalf({
+  Widget _balanceStat({
     required String label,
     required num value,
-    required Color foreground,
-    required Color muted,
-    required EdgeInsets padding,
+    bool highlight = false,
   }) {
-    return Padding(
-      padding: padding,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.label(size: 12.5, color: muted, letterSpacing: 0),
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                CountUp(
-                  value: value,
-                  style: AppText.display(size: 32, color: foreground),
+    final muted = Colors.white.withValues(alpha: 0.72);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.label(size: 12, color: muted, letterSpacing: 0),
+        ),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                _formatPoints(value),
+                style: AppText.display(
+                  size: 20,
+                  color: highlight ? AppColors.amber : Colors.white,
                 ),
-                const SizedBox(width: 5),
+              ),
+              const SizedBox(width: 4),
+              Text('pts', style: AppText.label(size: 12, color: muted)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Today — the one action of the day, then the objective in progress.
+  // ---------------------------------------------------------------------
+
+  Widget _buildFeaturedAction(
+    BuildContext context,
+    AppLocalizations l10n,
+    bool isDermo,
+  ) {
+    final shortcut = isDermo
+        ? _Shortcut(
+            title: 'Check-in / Check-out',
+            subtitle: 'Démarrer ou clôturer une visite',
+            icon: Icons.pin_drop_rounded,
+            tone: Tone.peach,
+            onTap: () => _handleCheckIn(context),
+          )
+        : _Shortcut(
+            title: l10n.manualSale,
+            subtitle: 'Enregistrer une vente',
+            icon: Icons.shopping_cart_rounded,
+            tone: Tone.peach,
+            onTap: () => Navigator.pushNamed(context, '/manual-sale'),
+          );
+
+    return SoftCard(
+      onTap: shortcut.onTap,
+      semanticLabel: shortcut.title,
+      tint: AppColors.peachTint,
+      padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+      child: Row(
+        children: [
+          BlisterIcon(icon: shortcut.icon, tone: shortcut.tone, size: 52),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  'pts',
-                  style: AppText.label(size: 14, color: muted),
+                  shortcut.title.replaceAll('\n', ' '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.display(size: 18),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  shortcut.subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.body(size: 13, color: AppColors.textMuted),
                 ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPendingRow(num pendingPoints) {
-    return SoftCard(
-      style: GlassStyle.dark,
-      radius: AppRadii.md,
-      shadow: false,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.hourglass_top_rounded,
-            color: AppColors.amber,
-            size: 22,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Points en attente',
-              style: AppText.body(
-                size: 14.5,
-                weight: FontWeight.w600,
-                color: Colors.white.withValues(alpha: 0.82),
-              ),
+          const SizedBox(width: 8),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: AppShadows.card,
+            ),
+            child: Icon(
+              Icons.arrow_forward_rounded,
+              size: 20,
+              color: shortcut.tone.deep,
             ),
           ),
-          Text(
-            '${_formatPoints(pendingPoints)} pts',
-            style: AppText.display(size: 18, color: Colors.white),
+        ],
+      ),
+    );
+  }
+
+  /// The objective closest to done among those still in progress, else the
+  /// first one. Shows how far along you are and when it ends.
+  Widget _buildObjectiveCard(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<Goal> goals,
+  ) {
+    Goal current = goals.first;
+    double ratioOf(Goal g) {
+      final target = g.targetValue.toDouble();
+      if (target <= 0) return 0;
+      final done = (g.userProgress?.progressValue ?? 0).toDouble();
+      return (done / target).clamp(0.0, 1.0);
+    }
+
+    final open = goals.where((g) => g.userProgress?.status != 'completed');
+    if (open.isNotEmpty) {
+      current = open.reduce((a, b) => ratioOf(a) >= ratioOf(b) ? a : b);
+    }
+
+    final done = (current.userProgress?.progressValue ?? 0);
+    final target = current.targetValue;
+    final isCompleted = current.userProgress?.status == 'completed';
+    final tone = isCompleted ? Tone.mint : Tone.coral;
+    final isRevenue = current.metric == 'revenue';
+    final unit = isRevenue ? ' TND' : '';
+
+    return SoftCard(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const GoalsScreen()),
+      ),
+      semanticLabel: current.title,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              TintIcon(
+                icon: isRevenue
+                    ? Icons.payments_rounded
+                    : Icons.flag_rounded,
+                tone: tone,
+                size: 44,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isCompleted ? 'Objectif atteint' : 'Objectif en cours',
+                      style: AppText.label(
+                        size: 12,
+                        color: AppColors.textMuted,
+                        letterSpacing: 0,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      current.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.display(size: 16),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              TonePill(
+                label: current.rewardText,
+                tone: Tone.amber,
+                icon: Icons.star_rounded,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          CapsuleProgress(
+            value: ratioOf(current),
+            tone: tone,
+            height: 10,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${formatPoints(done.toInt())} / ${formatPoints(target.toInt())}$unit',
+                  style: AppText.label(
+                    size: 13,
+                    weight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+              Text(
+                current.getTimeRemaining(l10n),
+                style: AppText.label(size: 12, color: AppColors.textMuted),
+              ),
+            ],
           ),
         ],
       ),
@@ -673,10 +818,10 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
   }
 
   // ---------------------------------------------------------------------
-  // Shortcuts — the day's main action first and wide, the rest in pairs.
+  // Explore — secondary destinations in a two-column grid.
   // ---------------------------------------------------------------------
 
-  Widget _buildShortcuts(
+  Widget _buildExploreGrid(
     BuildContext context,
     AppLocalizations l10n,
     UserModel user,
@@ -686,21 +831,7 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
     final isDermo = user.role == 'Dermo-conseiller';
     final awarded = badge.badges.where((b) => b.isAwarded).length;
 
-    final featured = isDermo
-        ? _Shortcut(
-            title: 'Check-in / Check-out',
-            icon: Icons.pin_drop_rounded,
-            tone: Tone.peach,
-            onTap: () => _handleCheckIn(context),
-          )
-        : _Shortcut(
-            title: l10n.manualSale,
-            icon: Icons.shopping_cart_rounded,
-            tone: Tone.peach,
-            onTap: () => Navigator.pushNamed(context, '/manual-sale'),
-          );
-
-    final rest = <_Shortcut>[
+    final items = <_Shortcut>[
       _Shortcut(
         title: l10n.performanceTracking,
         icon: Icons.leaderboard_rounded,
@@ -742,49 +873,38 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
       ),
     ];
 
-    const gap = 14.0;
-    const base = Duration(milliseconds: 320);
-    final rows = <Widget>[
-      Entrance(delay: base, child: _WideShortcutTile(shortcut: featured)),
-    ];
-    var order = 1;
-    for (var i = 0; i < rest.length; i += 2) {
-      final pair = rest.skip(i).take(2).toList();
-      rows.add(const SizedBox(height: gap));
-      if (pair.length == 1) {
-        rows.add(
-          Entrance.staggered(
-            index: order++,
-            base: base,
-            child: _WideShortcutTile(shortcut: pair.first),
-          ),
-        );
-      } else {
-        rows.add(
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Entrance.staggered(
-                    index: order++,
-                    base: base,
-                    child: _ShortcutTile(shortcut: pair[0]),
-                  ),
+    const gap = 12.0;
+    final rows = <Widget>[];
+    for (var i = 0; i < items.length; i += 2) {
+      final pair = items.skip(i).take(2).toList();
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: gap));
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Entrance.staggered(
+                  index: i,
+                  base: const Duration(milliseconds: 360),
+                  child: _ShortcutTile(shortcut: pair[0]),
                 ),
+              ),
+              if (pair.length > 1) ...[
                 const SizedBox(width: gap),
                 Expanded(
                   child: Entrance.staggered(
-                    index: order++,
-                    base: base,
+                    index: i + 1,
+                    base: const Duration(milliseconds: 360),
                     child: _ShortcutTile(shortcut: pair[1]),
                   ),
                 ),
-              ],
-            ),
+              ] else
+                const Expanded(child: SizedBox.shrink()),
+            ],
           ),
-        );
-      }
+        ),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -926,6 +1046,7 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
 
 class _Shortcut {
   final String title;
+  final String? subtitle;
   final IconData icon;
   final Tone tone;
   final String? chip;
@@ -937,50 +1058,8 @@ class _Shortcut {
     required this.tone,
     required this.onTap,
     this.chip,
+    this.subtitle,
   });
-}
-
-/// The full-width tile for the action people open the app to do.
-class _WideShortcutTile extends StatelessWidget {
-  final _Shortcut shortcut;
-  const _WideShortcutTile({required this.shortcut});
-
-  @override
-  Widget build(BuildContext context) {
-    return SoftCard(
-      onTap: shortcut.onTap,
-      semanticLabel: shortcut.title,
-      padding: const EdgeInsets.fromLTRB(18, 18, 16, 18),
-      child: Row(
-        children: [
-          BlisterIcon(icon: shortcut.icon, tone: shortcut.tone, size: 56),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              shortcut.title.replaceAll('\n', ' '),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.display(size: 19),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: shortcut.tone.tint,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.arrow_forward_rounded,
-              size: 20,
-              color: shortcut.tone.deep,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _ShortcutTile extends StatelessWidget {
