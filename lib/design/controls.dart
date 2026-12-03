@@ -311,3 +311,108 @@ class StatBlock extends StatelessWidget {
     );
   }
 }
+
+/// A caption with an "i" after its last word. Touching either opens [info] in
+/// a bubble that stays up until the next touch elsewhere, and wraps inside the
+/// screen whatever its width.
+///
+/// A caption too long for its place runs onto a second line rather than lose
+/// its end, and the "i" follows its last word there. [padding] widens the
+/// touch area without moving the caption: take the same amount off the
+/// spacing around it.
+class InfoLabel extends StatelessWidget {
+  final String label;
+  final String info;
+  final TextStyle style;
+  final EdgeInsetsGeometry padding;
+
+  const InfoLabel({
+    super.key,
+    required this.label,
+    required this.info,
+    required this.style,
+    this.padding = EdgeInsets.zero,
+  });
+
+  /// Tooltips opened by a tap hide on their own after a while; this is long
+  /// enough that the reader closes the bubble first, by touching elsewhere.
+  static const _stay = Duration(minutes: 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final type = TooltipTheme.of(context).textStyle ?? const TextStyle();
+    // The last word and the "i" are laid out as one piece: a line never
+    // breaks between them. The paragraph scales that piece with the reader's
+    // text size, so the word inside it must not be scaled a second time.
+    final lastWord = label.lastIndexOf(' ') + 1;
+    // Hugs the caption, so that the bubble points at it and a touch on the
+    // empty space beside it does nothing.
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Tooltip(
+        message: info,
+        triggerMode: TooltipTriggerMode.tap,
+        showDuration: _stay,
+        preferBelow: false,
+        verticalOffset: 18,
+        // Width is capped by the screen less these margins, so a long
+        // sentence wraps instead of running off a narrow phone.
+        constraints: const BoxConstraints(maxWidth: 304),
+        margin: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        textAlign: TextAlign.start,
+        // The app's tooltip type on a light bubble, which reads on ink and on
+        // the canvas alike.
+        textStyle: type.copyWith(
+          fontSize: 13,
+          height: 1.35,
+          color: AppColors.text,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          border: Border.all(color: AppColors.line),
+          boxShadow: AppShadows.lifted,
+        ),
+        child: Padding(
+          padding: padding,
+          child: Text.rich(
+            TextSpan(
+              text: label.substring(0, lastWord),
+              children: [
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.baseline,
+                  baseline: TextBaseline.alphabetic,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label.substring(lastWord),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: TextScaler.noScaling,
+                          style: style,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: (style.fontSize ?? 13) + 2,
+                        color: style.color,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            style: style,
+            semanticsLabel: label,
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1007,6 +1007,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get pointsAwaitingValidation => 'En attente de validation';
 
   @override
+  String get pointsAvailableInfo =>
+      'Points validés que vous pouvez convertir en recharge Pluxee.';
+
+  @override
+  String get pointsAwaitingValidationInfo =>
+      'Somme des points de vos ventes enregistrées, pas encore validées.';
+
+  @override
+  String get totalPointsInfo =>
+      'Total de vos points validés, y compris ceux déjà échangés en Pluxee.';
+
+  @override
+  String get pointsAvailableInfoDermo =>
+      'Points validés disponibles sur votre compte.';
+
+  @override
+  String get totalPointsInfoDermo => 'Total de vos points validés.';
+
+  @override
   String dinarEquivalent(String amount) {
     return 'soit $amount TND';
   }

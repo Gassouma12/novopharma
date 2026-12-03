@@ -1,4 +1,4 @@
-// Renders the logo PNGs from the same painter the app uses.
+// Renders the logo PNGs from the same painters the app uses.
 //
 //   flutter test tool/render_brand_assets_test.dart
 //
@@ -31,9 +31,16 @@ Future<void> _render(
   });
 }
 
+/// The launch tile, centred in a square canvas of [size] pixels that the OS
+/// shows at a quarter of that in logical pixels.
+void _paintLaunchTile(Canvas canvas, Rect rect) {
+  final inset = (rect.shortestSide - BrandTile.launchSize * 4) / 2;
+  paintBrandTile(canvas, rect.deflate(inset), corner: BrandTile.corner);
+}
+
 void main() {
   testWidgets('render brand assets', (tester) async {
-    // App icon: full-bleed tile, no transparency.
+    // App icon: the monogram, full-bleed, no transparency.
     for (final path in [
       'assets/app_icon.png',
       'assets/logo/logo.png',
@@ -42,7 +49,7 @@ void main() {
       await _render(tester, path, 1024, (c, r) => paintBrandTile(c, r));
     }
 
-    // Mark only, transparent, for ink surfaces.
+    // Capsule mark only, transparent, for ink surfaces.
     await _render(
       tester,
       'assets/logo/whiteLogo.png',
@@ -50,7 +57,7 @@ void main() {
       (c, r) => BrandMarkPainter.paintMark(c, r),
     );
 
-    // Mark only, transparent, for light surfaces.
+    // Capsule mark only, transparent, for light surfaces.
     await _render(
       tester,
       'assets/logo/blueLogo.png',
@@ -58,20 +65,16 @@ void main() {
       (c, r) => BrandMarkPainter.paintMark(c, r, onDark: false),
     );
 
-    // Native launch screen (source is treated as 4x: shows at 132pt).
-    await _render(
-      tester,
-      'assets/logo/splashMark.png',
-      528,
-      (c, r) => BrandMarkPainter.paintMark(c, r),
-    );
+    // Native launch screen (source is treated as 4x: a 132pt canvas).
+    await _render(tester, 'assets/logo/splashMark.png', 528, _paintLaunchTile);
 
-    // Android 12+ launch icon: content must sit inside the centre circle.
+    // Android 12+ launch icon (a 288dp canvas): content must sit inside the
+    // centre circle, two thirds of its width.
     await _render(
       tester,
       'assets/logo/splashMarkAndroid12.png',
       1152,
-      (c, r) => BrandMarkPainter.paintMark(c, r.deflate(1152 * 0.24)),
+      _paintLaunchTile,
     );
   });
 }

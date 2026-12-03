@@ -533,19 +533,23 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
         blur: Glass.frost,
         shadow: false,
         radius: AppRadii.lg,
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+        // 20 all round: the labels' touch area supplies the missing 8 on top.
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              isDermo
+            InfoLabel(
+              label: isDermo
                   ? l10n.currentPointsBalance.replaceAll('\n', ' ')
                   : l10n.pluxeePointsAvailable,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              // Dermo-conseillers have no Pluxee conversion: their
+              // explanations leave it out.
+              info: isDermo
+                  ? l10n.pointsAvailableInfoDermo
+                  : l10n.pointsAvailableInfo,
               style: AppText.label(size: 13, color: muted, letterSpacing: 0),
+              padding: _infoTouchArea,
             ),
-            const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -603,29 +607,47 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
             ],
             const SizedBox(height: 18),
             Container(height: 1, color: rule),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Consumer<PendingPointsProvider>(
-                    builder: (context, pending, _) => _balanceStat(
-                      label: l10n.pointsAwaitingValidation,
-                      value: pending.pendingPoints,
-                      highlight: (pending.pendingPoints ?? 0) > 0,
+            const SizedBox(height: 16 - _infoTouchTop),
+            // The second stat takes the width its content asks for, between
+            // two fifths and half of the row, and the first one the rest: on a
+            // 360 dp phone that keeps both labels to one line. Narrower still,
+            // a label takes two, and the figures stay level along the bottom.
+            LayoutBuilder(
+              builder: (context, row) => Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Consumer<PendingPointsProvider>(
+                      builder: (context, pending, _) => _balanceStat(
+                        label: l10n.pointsAwaitingValidation,
+                        info: l10n.pointsAwaitingValidationInfo,
+                        value: pending.pendingPoints,
+                        highlight: (pending.pendingPoints ?? 0) > 0,
+                      ),
                     ),
                   ),
-                ),
-                Container(width: 1, height: 36, color: rule),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 18),
-                    child: _balanceStat(
-                      label: 'Total cumulé',
-                      value: user.totalPointsValidated,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Container(width: 1, height: 36, color: rule),
+                  ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: row.maxWidth * 0.4,
+                      maxWidth: row.maxWidth * 0.5,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 18),
+                      child: _balanceStat(
+                        label: 'Total cumulé',
+                        info: isDermo
+                            ? l10n.totalPointsInfoDermo
+                            : l10n.totalPointsInfo,
+                        value: user.totalPointsValidated,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             if (!isDermo) ...[
               const SizedBox(height: 20),
@@ -641,8 +663,14 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
     );
   }
 
+  // The labels of the balance card open an explanation on touch. Their touch
+  // area reaches past the text, into the spacing above and below it.
+  static const double _infoTouchTop = 8;
+  static const _infoTouchArea = EdgeInsets.only(top: _infoTouchTop, bottom: 4);
+
   Widget _balanceStat({
     required String label,
+    required String info,
     required num? value,
     bool highlight = false,
   }) {
@@ -651,13 +679,12 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        InfoLabel(
+          label: label,
+          info: info,
           style: AppText.label(size: 12, color: muted, letterSpacing: 0),
+          padding: _infoTouchArea,
         ),
-        const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,

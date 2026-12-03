@@ -10,8 +10,8 @@ import 'tokens.dart';
 /// challenge — and a nod to the zigzag of the previous logo. The leading
 /// half is mint, the colour of the cross above the door.
 ///
-/// [join] and [spark] drive the launch animation: at 0 the two halves are
-/// apart and the sparkle is hidden, at 1 the mark is complete.
+/// [join] and [spark] animate it: at 0 the two halves are apart and the
+/// sparkle is hidden, at 1 the mark is complete.
 class BrandMark extends StatelessWidget {
   final double size;
   final bool onDark;
@@ -175,67 +175,203 @@ class BrandMarkPainter extends CustomPainter {
       oldDelegate.spark != spark;
 }
 
-/// Paints the app icon: the mark on an ink tile lit by an indigo bloom.
-/// Full-bleed, so the OS can apply its own corner mask.
-void paintBrandTile(Canvas canvas, Rect rect, {double markScale = 0.8}) {
-  canvas.drawRect(
-    rect,
-    Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF17146A), AppColors.ink],
-      ).createShader(rect),
-  );
-  void bloom(Alignment at, double radius, Color color) {
-    final center = at.withinRect(rect);
-    final r = rect.shortestSide * radius;
-    canvas.drawCircle(
-      center,
-      r,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [color, color.withValues(alpha: 0)],
-        ).createShader(Rect.fromCircle(center: center, radius: r)),
-    );
+/// The monogram: the N of the previous logo, drawn as one ribbon through an
+/// indigo tile. It comes in low on the left, turns over the top, drops, and
+/// leaves high on the right — where it picks up the mint of a win.
+///
+/// This is the app icon and the launch screen. [from] and [to] are the part
+/// of the ribbon that is drawn, as fractions of its length, so the launch
+/// animation can run it through the tile.
+class BrandMonogram {
+  BrandMonogram._();
+
+  static const double _slope = 54.5 * math.pi / 180;
+  static const double _turn = 0.076;
+  static const double _weight = 0.074;
+
+  /// Centre line of the ribbon inside [art], running [reach] past its left
+  /// and right edges.
+  static Path ribbon(Rect art, {double reach = 0}) {
+    final s = art.shortestSide;
+    final c = art.center;
+    final r = s * _turn;
+    final along = Offset(math.cos(_slope), -math.sin(_slope));
+    final across = Offset(math.sin(_slope), math.cos(_slope));
+
+    final peak = Offset(c.dx - r, c.dy - s * 0.236);
+    final valley = Offset(c.dx + r, c.dy + s * 0.236);
+    final rise = peak - across * r;
+    final leave = valley + across * r;
+    final run = (rise.dx - (art.left - reach)) / along.dx;
+    final start = rise - along * run;
+    final end = leave + along * run;
+    final sweep = math.pi - (math.pi / 2 - _slope);
+
+    return Path()
+      ..moveTo(start.dx, start.dy)
+      ..lineTo(rise.dx, rise.dy)
+      ..arcTo(Rect.fromCircle(center: peak, radius: r), -sweep, sweep, false)
+      ..lineTo(c.dx, valley.dy)
+      ..arcTo(Rect.fromCircle(center: valley, radius: r), math.pi, -sweep, false)
+      ..lineTo(end.dx, end.dy);
   }
 
-  canvas.save();
-  canvas.clipRect(rect);
-  bloom(const Alignment(0.9, -0.9), 0.85, AppColors.indigoBright.withValues(alpha: 0.75));
-  bloom(const Alignment(-1.0, 1.0), 0.6, AppColors.mint.withValues(alpha: 0.28));
-  canvas.restore();
+  /// The lit indigo ground the ribbon runs through.
+  static void paintField(Canvas canvas, Rect rect) {
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF5654FB), AppColors.indigo, Color(0xFF2B2AD0)],
+          stops: [0, 0.5, 1],
+        ).createShader(rect),
+    );
+    void bloom(Alignment at, double radius, Color color) {
+      final center = at.withinRect(rect);
+      final r = rect.shortestSide * radius;
+      canvas.drawCircle(
+        center,
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [color, color.withValues(alpha: 0)],
+          ).createShader(Rect.fromCircle(center: center, radius: r)),
+      );
+    }
 
-  final inset = rect.shortestSide * (1 - markScale) / 2;
-  BrandMarkPainter.paintMark(canvas, rect.deflate(inset));
+    bloom(const Alignment(-0.9, -1.0), 0.8, AppColors.indigoBright.withValues(alpha: 0.7));
+    bloom(const Alignment(1.0, 1.0), 0.75, AppColors.ink.withValues(alpha: 0.38));
+  }
+
+  /// Paints the ribbon for a tile occupying [art]. The caller clips.
+  static void paintRibbon(
+    Canvas canvas,
+    Rect art, {
+    double from = 0,
+    double to = 1,
+    double reach = 0,
+  }) {
+    final a = from.clamp(0.0, 1.0);
+    final b = to.clamp(0.0, 1.0);
+    if (b <= a) return;
+
+    final s = art.shortestSide;
+    final weight = s * _weight;
+    var path = ribbon(art, reach: reach + weight);
+    Offset? head;
+    if (a > 0 || b < 1) {
+      final metric = path.computeMetrics().first;
+      if (b < 1) head = metric.getTangentForOffset(metric.length * b)?.position;
+      path = metric.extractPath(metric.length * a, metric.length * b);
+    }
+
+    // A soft cast shadow lifts the ribbon off the tile.
+    canvas.drawPath(
+      path.shift(Offset(0, s * 0.012)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = weight
+        ..strokeJoin = StrokeJoin.round
+        ..color = AppColors.ink.withValues(alpha: 0.3)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.022),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..isAntiAlias = true
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = weight
+        ..strokeJoin = StrokeJoin.round
+        ..shader = const LinearGradient(
+          colors: [Colors.white, Colors.white, AppColors.mintBright],
+          stops: [0, 0.6, 0.97],
+        ).createShader(art),
+    );
+
+    // While the ribbon is still being drawn, its tip glows.
+    if (head != null) {
+      canvas.drawCircle(
+        head,
+        weight * 1.1,
+        Paint()
+          ..color = AppColors.mintBright.withValues(alpha: 0.85)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, weight * 0.7),
+      );
+    }
+  }
 }
 
-/// The mark on its rounded tile, as it appears on the home screen.
+/// Paints the app icon: the N ribbon through its indigo tile.
+///
+/// With [corner] at 0 the tile is full-bleed, so the OS can apply its own
+/// mask; otherwise it is the corner radius as a fraction of the side.
+void paintBrandTile(
+  Canvas canvas,
+  Rect rect, {
+  double corner = 0,
+  double from = 0,
+  double to = 1,
+}) {
+  canvas.save();
+  if (corner > 0) {
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(
+        rect,
+        Radius.circular(rect.shortestSide * corner),
+      ),
+    );
+  } else {
+    canvas.clipRect(rect);
+  }
+  BrandMonogram.paintField(canvas, rect);
+  BrandMonogram.paintRibbon(canvas, rect, from: from, to: to);
+  canvas.restore();
+}
+
+/// The monogram on its rounded tile, as it appears on the home screen.
 class BrandTile extends StatelessWidget {
+  /// Corner radius as a fraction of the side.
+  static const double corner = 0.235;
+
+  /// Side of the tile on the launch screen. The native launch image is
+  /// rendered at this size so the splash can take over from it in place.
+  static const double launchSize = 108;
+
   final double size;
-  const BrandTile({super.key, this.size = 64});
+  final double from;
+  final double to;
+
+  const BrandTile({super.key, this.size = 64, this.from = 0, this.to = 1});
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.26),
-      child: SizedBox.square(
-        dimension: size,
-        child: const CustomPaint(painter: _TilePainter()),
-      ),
+    return SizedBox.square(
+      dimension: size,
+      child: CustomPaint(painter: _TilePainter(from, to)),
     );
   }
 }
 
 class _TilePainter extends CustomPainter {
-  const _TilePainter();
+  final double from;
+  final double to;
+
+  const _TilePainter(this.from, this.to);
 
   @override
-  void paint(Canvas canvas, Size size) =>
-      paintBrandTile(canvas, Offset.zero & size);
+  void paint(Canvas canvas, Size size) => paintBrandTile(
+        canvas,
+        Offset.zero & size,
+        corner: BrandTile.corner,
+        from: from,
+        to: to,
+      );
 
   @override
-  bool shouldRepaint(_TilePainter oldDelegate) => false;
+  bool shouldRepaint(_TilePainter oldDelegate) =>
+      oldDelegate.from != from || oldDelegate.to != to;
 }
 
 /// The name, set in the display face.

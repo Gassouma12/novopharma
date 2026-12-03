@@ -1916,6 +1916,36 @@ abstract class AppLocalizations {
   /// **'Awaiting validation'**
   String get pointsAwaitingValidation;
 
+  /// No description provided for @pointsAvailableInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Validated points you can convert into a Pluxee top-up.'**
+  String get pointsAvailableInfo;
+
+  /// No description provided for @pointsAwaitingValidationInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Sum of the points from your recorded sales that are not validated yet.'**
+  String get pointsAwaitingValidationInfo;
+
+  /// No description provided for @totalPointsInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Total of your validated points, including those already exchanged for Pluxee.'**
+  String get totalPointsInfo;
+
+  /// No description provided for @pointsAvailableInfoDermo.
+  ///
+  /// In en, this message translates to:
+  /// **'Validated points available on your account.'**
+  String get pointsAvailableInfoDermo;
+
+  /// No description provided for @totalPointsInfoDermo.
+  ///
+  /// In en, this message translates to:
+  /// **'Total of your validated points.'**
+  String get totalPointsInfoDermo;
+
   /// No description provided for @dinarEquivalent.
   ///
   /// In en, this message translates to:

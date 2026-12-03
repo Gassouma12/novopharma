@@ -409,6 +409,11 @@
     },
     "pluxeePointsAvailable": "Points Pluxee disponibles",
     "pointsAwaitingValidation": "En attente de validation",
+    "pointsAvailableInfo": "Points validés que vous pouvez convertir en recharge Pluxee.",
+    "pointsAwaitingValidationInfo": "Somme des points de vos ventes enregistrées, pas encore validées.",
+    "totalPointsInfo": "Total de vos points validés, y compris ceux déjà échangés en Pluxee.",
+    "pointsAvailableInfoDermo": "Points validés disponibles sur votre compte.",
+    "totalPointsInfoDermo": "Total de vos points validés.",
     "dinarEquivalent": "soit {amount} TND",
     "@dinarEquivalent": {
         "placeholders": {

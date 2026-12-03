@@ -3,9 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:novopharma/design/design.dart';
 import 'package:novopharma/screens/auth_wrapper.dart';
 
-/// Launch sequence: picks up the mark exactly where the native launch
-/// screen left it, pulls the capsule apart, snaps it shut with a sparkle and
-/// a mint halo, then raises the name while a capsule fills.
+/// Launch sequence: picks up the monogram tile exactly where the native
+/// launch screen left it, runs the ribbon out of the tile and draws a new N
+/// through it, lands with a mint halo, then raises the name while a capsule
+/// fills.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -24,22 +25,24 @@ class _SplashScreenState extends State<SplashScreen>
     parent: _controller,
     curve: const Interval(0, 0.16, curve: Curves.easeOut),
   );
-  // The halves draw apart, then snap shut.
-  late final Animation<double> _open = CurvedAnimation(
+  // The ribbon leaves the tile, then a new one is drawn through it.
+  static const double _redraw = 0.24;
+  static const double _landed = 0.46;
+  late final Animation<double> _out = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.08, 0.26, curve: Curves.easeOutCubic),
+    curve: const Interval(0.08, _redraw, curve: Curves.easeInCubic),
   );
-  late final Animation<double> _snap = CurvedAnimation(
+  late final Animation<double> _draw = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.26, 0.42, curve: AppMotion.spring),
+    curve: const Interval(_redraw, 0.5, curve: AppMotion.emphasized),
   );
-  late final Animation<double> _spark = CurvedAnimation(
+  late final Animation<double> _land = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.38, 0.56, curve: AppMotion.spring),
+    curve: const Interval(0.4, 0.6, curve: AppMotion.spring),
   );
   late final Animation<double> _nameIn = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.36, 0.6, curve: AppMotion.emphasized),
+    curve: const Interval(0.4, 0.64, curve: AppMotion.emphasized),
   );
   late final Animation<double> _fill = CurvedAnimation(
     parent: _controller,
@@ -95,24 +98,34 @@ class _SplashScreenState extends State<SplashScreen>
           fit: StackFit.expand,
           children: [
             const AuroraBackground(),
-            // Centred exactly where the native launch screen draws the mark.
+            // Matches the native launch colour, then lifts. The tile sits
+            // above it, so it never leaves the screen.
+            IgnorePointer(
+              child: FadeTransition(
+                opacity: ReverseAnimation(_veil),
+                child: const ColoredBox(color: AppColors.ink),
+              ),
+            ),
+            // Centred exactly where the native launch screen draws the tile.
             Center(
               child: AnimatedBuilder(
                 animation: _controller,
                 builder: (context, _) {
-                  final join = 1 - 0.42 * _open.value + 0.42 * _snap.value;
-                  final snapped = _controller.value >= 0.34;
+                  final drawing = _controller.value >= _redraw;
                   return PulseRings(
                     color: AppColors.mint,
-                    active: snapped,
-                    maxScale: 2.1,
+                    active: _controller.value >= _landed,
+                    maxScale: 2.3,
                     rings: 3,
                     strength: 0.2,
                     period: const Duration(milliseconds: 3000),
-                    child: BrandMark(
-                      size: 132,
-                      join: join.clamp(0.0, 1.0),
-                      spark: snapped ? _spark.value : 1 - _open.value,
+                    child: Transform.scale(
+                      scale: 1 - 0.07 * _out.value + 0.07 * _land.value,
+                      child: BrandTile(
+                        size: BrandTile.launchSize,
+                        from: drawing ? 0 : _out.value,
+                        to: drawing ? _draw.value : 1,
+                      ),
                     ),
                   );
                 },
@@ -171,13 +184,6 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                   ),
                 ),
-              ),
-            ),
-            // Matches the native launch colour, then lifts.
-            IgnorePointer(
-              child: FadeTransition(
-                opacity: ReverseAnimation(_veil),
-                child: const ColoredBox(color: AppColors.ink),
               ),
             ),
           ],
